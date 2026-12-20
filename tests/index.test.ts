@@ -262,5 +262,6 @@ test('Guards null/undefined input in geojsonToWkt, featureCollectionToWkt, and w
   expect(() =>
     featureCollectionToWkt(undefined as unknown as FeatureCollection)
   ).toThrow('GeoJSON is not a FeatureCollection');
-  expect(() => wkt3dTo2d('INVALID WKT')).toThrow('Unable to parse WKT');
+  expect(() => wkt3dTo2d('POINT EMPTY')).toThrow('Unable to parse WKT');
+  expect(() => wkt3dTo2d('INVALID WKT')).toThrow('Expected geometry type');
 });
