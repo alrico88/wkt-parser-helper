@@ -336,14 +336,18 @@ test('geojson3dTo2d strips Z coordinates across all supported geometry types and
   );
 });
 
-test('wktToGeojson returns null for empty WKT geometries and types the return as nullable', () => {
+test('wktToGeojson returns null for empty WKT geometries unless asFeature is true', () => {
   const emptyGeometry = wktToGeojson('POINT EMPTY');
-  const emptyFeature = wktToGeojson('POINT EMPTY', true, { id: 1 });
+  const emptyFeature = wktToGeojson('POINT EMPTY', true, { id: 5 });
 
   expect(emptyGeometry).toBeNull();
-  expect(emptyFeature).toBeNull();
-  expectTypeOf(emptyGeometry).toEqualTypeOf<Feature | Geometry | null>();
-  expectTypeOf(emptyFeature).toEqualTypeOf<Feature | Geometry | null>();
+  expect(emptyFeature).toEqual({
+    type: 'Feature',
+    geometry: null,
+    properties: { id: 5 },
+  });
+  expectTypeOf(emptyGeometry).toEqualTypeOf<Feature<Geometry | null> | Geometry | null>();
+  expectTypeOf(emptyFeature).toEqualTypeOf<Feature<Geometry | null> | Geometry | null>();
 });
 
 test('featureCollectionToWktList overrides existing wkt property with string in both runtime and types', () => {
@@ -366,4 +370,42 @@ test('featureCollectionToWktList overrides existing wkt property with string in 
   >();
   expectTypeOf(result[0].wkt).toEqualTypeOf<string>();
   expectTypeOf(result[0].id).toEqualTypeOf<number>();
+});
+
+test('featureCollectionToWktList preserves discriminated union property narrowing', () => {
+  type UnionProps = { kind: 'a'; a: number; wkt?: number } | { kind: 'b'; b: string };
+  const geojson: FeatureCollection<Geometry, UnionProps> = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [1, 2] },
+        properties: { kind: 'a', a: 42 },
+      },
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [3, 4] },
+        properties: { kind: 'b', b: 'hello' },
+      },
+    ],
+  };
+
+  const result = featureCollectionToWktList(geojson);
+
+  expect(result).toEqual([
+    { kind: 'a', a: 42, wkt: 'POINT (1 2)' },
+    { kind: 'b', b: 'hello', wkt: 'POINT (3 4)' },
+  ]);
+
+  const values = result.map((item) => {
+    expectTypeOf(item.wkt).toEqualTypeOf<string>();
+    if (item.kind === 'a') {
+      expectTypeOf(item.a).toEqualTypeOf<number>();
+      return item.a;
+    }
+    expectTypeOf(item.b).toEqualTypeOf<string>();
+    return item.b;
+  });
+
+  expect(values).toEqual([42, 'hello']);
 });
