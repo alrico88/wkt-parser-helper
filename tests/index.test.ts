@@ -8,6 +8,7 @@ import type {
 import {
   featureCollectionToWkt,
   featureCollectionToWktList,
+  featureToWkt,
   geojsonToWkt,
   wkt3dTo2d,
   geojson3dTo2d,
@@ -210,4 +211,56 @@ test('An empty GeometryCollection WKT should NOT return null', () => {
     type: 'GeometryCollection',
     geometries: [],
   });
+});
+
+test('An empty GeometryCollection WKT is matched case-insensitively with normalized whitespace', () => {
+  expect(wktToGeojson('  geometrycollection   empty\t\n')).toEqual({
+    type: 'GeometryCollection',
+    geometries: [],
+  });
+});
+
+test('Handles null geometry in featureToWkt, featureCollectionToWkt, and featureCollectionToWktList', () => {
+  const nullFeature = {
+    type: 'Feature',
+    geometry: null,
+    properties: { name: 'Empty' },
+  } as unknown as Feature;
+
+  expect(featureToWkt(nullFeature)).toBe('');
+  expect(
+    featureCollectionToWkt({
+      type: 'FeatureCollection',
+      features: [nullFeature],
+    })
+  ).toBe(EMPTY_GEOMETRY_COLLECTION_WKT);
+  expect(
+    featureCollectionToWkt({
+      type: 'FeatureCollection',
+      features: [nullFeature, testFeature],
+    })
+  ).toBe(`GEOMETRYCOLLECTION(${testFeatureAsWkt})`);
+  expect(
+    featureCollectionToWktList({
+      type: 'FeatureCollection',
+      features: [
+        nullFeature,
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [1, 2] },
+          properties: { wkt: 'stale', name: 'Valid' },
+        },
+      ],
+    })
+  ).toEqual([{ name: 'Valid', wkt: 'POINT (1 2)' }]);
+});
+
+test('Guards null/undefined input in geojsonToWkt, featureCollectionToWkt, and wkt3dTo2d', () => {
+  expect(() => geojsonToWkt(null as unknown as Feature)).toThrow(
+    'GeoJSON is required'
+  );
+  expect(() =>
+    featureCollectionToWkt(undefined as unknown as FeatureCollection)
+  ).toThrow('GeoJSON is not a FeatureCollection');
+  expect(() => wkt3dTo2d('INVALID WKT')).toThrow('Unable to parse WKT');
 });

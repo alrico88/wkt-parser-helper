@@ -14,6 +14,14 @@ type Coordinates = Position | Position[] | Position[][] | Position[][][];
 
 export const EMPTY_GEOMETRY_COLLECTION_WKT = 'GEOMETRYCOLLECTION EMPTY';
 
+function isEmptyGeometryCollectionWkt(wkt: string): boolean {
+  return (
+    typeof wkt === 'string' &&
+    wkt.trim().replace(/\s+/g, ' ').toUpperCase() ===
+      EMPTY_GEOMETRY_COLLECTION_WKT
+  );
+}
+
 /**
  * Converts GeoJSON Geometry to WKT
  *
@@ -31,6 +39,10 @@ export function geometryToWkt(geojson: Geometry): string {
  * @return {string} The GeoJSON converted to well known text representation
  */
 export function featureToWkt(geojson: Feature): string {
+  if (!geojson?.geometry) {
+    return '';
+  }
+
   return geometryToWkt(geojson.geometry);
 }
 
@@ -42,15 +54,21 @@ export function featureToWkt(geojson: Feature): string {
 export function featureCollectionToWkt(
   featureCollection: FeatureCollection
 ): string {
-  if (featureCollection.type !== 'FeatureCollection') {
+  if (
+    !featureCollection ||
+    featureCollection.type !== 'FeatureCollection' ||
+    !Array.isArray(featureCollection.features)
+  ) {
     throw new Error('GeoJSON is not a FeatureCollection');
   }
 
-  return featureCollection.features.length === 0
+  const wkts = featureCollection.features
+    .filter((d) => d?.geometry != null)
+    .map((d) => featureToWkt(d));
+
+  return wkts.length === 0
     ? EMPTY_GEOMETRY_COLLECTION_WKT
-    : `GEOMETRYCOLLECTION(${featureCollection.features
-        .map((d) => featureToWkt(d))
-        .join(',')})`;
+    : `GEOMETRYCOLLECTION(${wkts.join(',')})`;
 }
 
 /**
@@ -60,6 +78,10 @@ export function featureCollectionToWkt(
  * @return {string} The GeoJSON as WKT
  */
 export function geojsonToWkt(geojson: GeoJSON): string {
+  if (!geojson) {
+    throw new Error('GeoJSON is required');
+  }
+
   switch (geojson.type) {
     case 'Feature':
       return featureToWkt(geojson);
@@ -83,10 +105,20 @@ export function geojsonToWkt(geojson: GeoJSON): string {
 export function featureCollectionToWktList<P>(
   geojson: FeatureCollection<Geometry, P>
 ): (P & { wkt: string })[] {
-  return geojson.features.map((d) => ({
-    wkt: geometryToWkt(d.geometry),
-    ...d.properties,
-  }));
+  if (
+    !geojson ||
+    geojson.type !== 'FeatureCollection' ||
+    !Array.isArray(geojson.features)
+  ) {
+    throw new Error('GeoJSON is not a FeatureCollection');
+  }
+
+  return geojson.features
+    .filter((d) => d?.geometry != null)
+    .map((d) => ({
+      ...d.properties,
+      wkt: geometryToWkt(d.geometry),
+    }));
 }
 
 /**
@@ -104,7 +136,7 @@ export function wktToGeojson(
 ): Feature | Geometry {
   let parsed: Geometry;
 
-  if (item === EMPTY_GEOMETRY_COLLECTION_WKT) {
+  if (isEmptyGeometryCollectionWkt(item)) {
     parsed = {
       type: 'GeometryCollection',
       geometries: [],
@@ -203,6 +235,10 @@ export function geojson3dTo2d(geojson: GeoJSON): GeoJSON {
  */
 export function wkt3dTo2d(wkt: string): string {
   const geojson = wktToGeojson(wkt);
+
+  if (!geojson) {
+    throw new Error(`Unable to parse WKT: ${wkt}`);
+  }
 
   return geojsonToWkt(geojson3dTo2d(geojson));
 }
