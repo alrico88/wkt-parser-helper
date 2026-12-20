@@ -17,8 +17,7 @@ export const EMPTY_GEOMETRY_COLLECTION_WKT = 'GEOMETRYCOLLECTION EMPTY';
 function isEmptyGeometryCollectionWkt(wkt: string): boolean {
   return (
     typeof wkt === 'string' &&
-    wkt.trim().replace(/\s+/g, ' ').toUpperCase() ===
-      EMPTY_GEOMETRY_COLLECTION_WKT
+    wkt.trim().replace(/\s+/g, ' ').toUpperCase() === EMPTY_GEOMETRY_COLLECTION_WKT
   );
 }
 
@@ -51,9 +50,7 @@ export function featureToWkt(geojson: Feature): string {
  * @param  {FeatureCollection} featureCollection The FeatureCollection to convert to WKT
  * @return {string} The GeoJSON converted to well known representation
  */
-export function featureCollectionToWkt(
-  featureCollection: FeatureCollection
-): string {
+export function featureCollectionToWkt(featureCollection: FeatureCollection): string {
   if (
     !featureCollection ||
     featureCollection.type !== 'FeatureCollection' ||
@@ -105,11 +102,7 @@ export function geojsonToWkt(geojson: GeoJSON): string {
 export function featureCollectionToWktList<P>(
   geojson: FeatureCollection<Geometry, P>
 ): (P & { wkt: string })[] {
-  if (
-    !geojson ||
-    geojson.type !== 'FeatureCollection' ||
-    !Array.isArray(geojson.features)
-  ) {
+  if (!geojson || geojson.type !== 'FeatureCollection' || !Array.isArray(geojson.features)) {
     throw new Error('GeoJSON is not a FeatureCollection');
   }
 
@@ -167,9 +160,7 @@ function stripZCoordinates(coords: Coordinates): Coordinates {
     return coords.slice(0, 2) as unknown as Coordinates;
   }
 
-  return (coords as Position[]).map(
-    stripZCoordinates
-  ) as unknown as Coordinates;
+  return (coords as Position[]).map(stripZCoordinates) as unknown as Coordinates;
 }
 
 /**
