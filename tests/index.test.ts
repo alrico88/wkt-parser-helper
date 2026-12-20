@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest';
+import { test, expect, expectTypeOf } from 'vitest';
 import type { Feature, FeatureCollection, Geometry, GeometryCollection, Polygon } from 'geojson';
 import {
   featureCollectionToWkt,
@@ -334,4 +334,36 @@ test('geojson3dTo2d strips Z coordinates across all supported geometry types and
   expect(() => geojson3dTo2d({ type: 'Circle' } as unknown as Geometry)).toThrow(
     'geometry type not supported: Circle'
   );
+});
+
+test('wktToGeojson returns null for empty WKT geometries and types the return as nullable', () => {
+  const emptyGeometry = wktToGeojson('POINT EMPTY');
+  const emptyFeature = wktToGeojson('POINT EMPTY', true, { id: 1 });
+
+  expect(emptyGeometry).toBeNull();
+  expect(emptyFeature).toBeNull();
+  expectTypeOf(emptyGeometry).toEqualTypeOf<Feature | Geometry | null>();
+  expectTypeOf(emptyFeature).toEqualTypeOf<Feature | Geometry | null>();
+});
+
+test('featureCollectionToWktList overrides existing wkt property with string in both runtime and types', () => {
+  const geojson: FeatureCollection<Geometry, { wkt: number; id: number }> = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [1, 2] },
+        properties: { wkt: 1, id: 12 },
+      },
+    ],
+  };
+
+  const result = featureCollectionToWktList(geojson);
+
+  expect(result).toEqual([{ id: 12, wkt: 'POINT (1 2)' }]);
+  expectTypeOf(result).toEqualTypeOf<
+    (Omit<{ wkt: number; id: number }, 'wkt'> & { wkt: string })[]
+  >();
+  expectTypeOf(result[0].wkt).toEqualTypeOf<string>();
+  expectTypeOf(result[0].id).toEqualTypeOf<number>();
 });

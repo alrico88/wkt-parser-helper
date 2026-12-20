@@ -96,12 +96,12 @@ export function geojsonToWkt(geojson: GeoJSON): string {
  *
  * @template P The type of properties in the GeoJSON features
  * @param {FeatureCollection<Geometry, P>} geojson The GeoJSON FeatureCollection to be converted
- * @returns {(P & { wkt: string })[]} An array of objects where each object contains a `wkt` string
+ * @returns {(Omit<P, 'wkt'> & { wkt: string })[]} An array of objects where each object contains a `wkt` string
  * representing the geometry and all the properties from the original GeoJSON feature
  */
 export function featureCollectionToWktList<P>(
   geojson: FeatureCollection<Geometry, P>
-): (P & { wkt: string })[] {
+): (Omit<P, 'wkt'> & { wkt: string })[] {
   if (!geojson || geojson.type !== 'FeatureCollection' || !Array.isArray(geojson.features)) {
     throw new Error('GeoJSON is not a FeatureCollection');
   }
@@ -120,14 +120,14 @@ export function featureCollectionToWktList<P>(
  * @param  {string} item The WKT to convert to GeoJSON
  * @param  {boolean} [asFeature=false] Wrap the converted geometry into a Feature
  * @param  {GeoJsonProperties} [properties={}] Metadata to embed the Feature with
- * @return {(Feature | Geometry)} The WKT as GeoJSON
+ * @return {(Feature | Geometry | null)} The WKT as GeoJSON, or null for empty geometries
  */
 export function wktToGeojson(
   item: string,
   asFeature = false,
   properties: GeoJsonProperties = {}
-): Feature | Geometry {
-  let parsed: Geometry;
+): Feature | Geometry | null {
+  let parsed: Geometry | null;
 
   if (isEmptyGeometryCollectionWkt(item)) {
     parsed = {
@@ -135,7 +135,11 @@ export function wktToGeojson(
       geometries: [],
     };
   } else {
-    parsed = wktToGeoJSON(item) as Geometry;
+    parsed = wktToGeoJSON(item) as Geometry | null;
+  }
+
+  if (parsed == null) {
+    return null;
   }
 
   if (asFeature) {
